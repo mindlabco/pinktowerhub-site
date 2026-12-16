@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pink Tower Hub demo</title>
+<meta name="claude:search" content="A clickable demo of a school platform for a Montessori school from Casa to Grade 8. Switch between parent, teacher, principal, office and IT views to log daily activities, check allergies, send alerts, message families, write report cards and give awards. Clean white app screens with big buttons and green accents, like a school parent app or student information system.">
+<link rel="icon" href="brand/favicon.svg" type="image/svg+xml">
+<script>if(/\.html$/.test(location.pathname))history.replaceState(null,'',location.pathname.replace(/\.html$/,''))</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#eef6f1);--mute:light-dark(#5b6170,#9db3a7);--line:light-dark(#e3e6ea,#1d3328);--card:light-dark(#f6f8f9,#0d1f16);--g:#00a862;--mist:light-dark(#eafaf2,#0f2a1d);--red:#d92d20;--redbg:light-dark(#fdecea,#3a1210);--amb:light-dark(#b54708,#f5a524);--ambbg:light-dark(#fff4e5,#2e2208)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Space Grotesk',sans-serif;font-weight:600;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:8px 14px;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.pri{background:var(--g);border-color:var(--g);color:#fff}
+.small{font-size:13px;color:var(--mute)}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--g);color:#fff}
+.top{max-width:1240px;margin:auto;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.top h1{font-size:26px}
+.top p{margin:0;font-size:14px;opacity:.9}
+.roles{max-width:1240px;margin:auto;padding:0 16px 14px;display:flex;gap:8px;flex-wrap:wrap}
+.roles button{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.35);color:#fff}
+.roles button[aria-pressed=true]{background:#fff;color:#0b0b10}
+#alertbar{display:none;background:var(--red);color:#fff}
+#alertbar div{max-width:1240px;margin:auto;padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between;font-weight:600}
+#alertbar button{background:#fff;color:var(--red);border:0}
+</style>
+<header>
+  <div class="top">
+    <div style="display:flex;gap:10px;align-items:center"><img src="brand/mark.svg" width="36" height="36" alt="" style="background:#fff;border-radius:10px;padding:3px"><div><h1>Pink Tower Hub · Demo</h1><p>Maple Grove Montessori (sample school) · tap the buttons below to switch views</p></div></div>
+  </div>
+  <nav class="roles" id="roles" aria-label="Choose a view"></nav>
+</header>
+<div id="alertbar" role="alert"><div><span id="alerttext"></span><button id="ack">Got it</button></div></div>
+
+<style>
+main{max-width:1240px;margin:auto;padding:16px;display:grid;grid-template-columns:220px minmax(0,1fr);gap:20px}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
+#tabs{display:flex;flex-direction:column;gap:6px}
+@media(max-width:760px){#tabs{flex-direction:row;overflow-x:auto;padding-bottom:4px}#tabs button{flex:none}}
+#tabs button{text-align:left;display:flex;gap:10px;align-items:center;border-color:transparent;background:transparent}
+#tabs button[aria-current=true]{background:var(--mist);border-color:var(--g)}
+#tabs svg{width:20px;height:20px;flex:none}
+.badge{margin-left:auto;background:var(--red);color:#fff;border-radius:99px;font-size:12px;padding:1px 8px}
+#view h2{font-size:30px;margin-bottom:4px}
+.sub{color:var(--mute);margin:0 0 18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.card h3{font-size:18px;margin-bottom:8px}
+.big{font-family:'Space Grotesk',sans-serif;font-size:40px;font-weight:600;line-height:1}
+.hero{background:var(--mist);border-radius:20px;padding:20px;display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.av{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-family:'Space Grotesk';font-size:24px;color:#fff;flex:none}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:grid;grid-template-columns:64px 34px minmax(0,1fr);gap:10px;align-items:start;padding:10px 0;border-bottom:1px solid var(--line)}
+.ic{width:34px;height:34px;border-radius:10px;background:var(--mist);display:grid;place-items:center}
+.ic svg{width:20px;height:20px}
+.tag{display:inline-flex;gap:4px;align-items:center;font-size:13px;font-weight:600;border-radius:99px;padding:2px 10px;margin:2px 4px 2px 0}
+.t-red{background:var(--redbg);color:var(--red)}.t-amb{background:var(--ambbg);color:var(--amb)}.t-g{background:var(--mist);color:var(--g)}
+.kids{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.kid{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 8px;border-radius:16px;border:2px solid var(--line);background:var(--bg);text-align:center}
+.kid[aria-pressed=true]{border-color:var(--g);background:var(--mist)}
+.acts{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin:14px 0}
+.acts button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px;min-height:84px}
+.acts svg{width:28px;height:28px}
+.opts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.opts button[aria-pressed=true]{background:var(--g);color:#fff;border-color:var(--g)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--g)}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.ph{aspect-ratio:1;border-radius:12px;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:600;text-align:center;padding:6px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.msgs{display:flex;flex-direction:column;gap:8px;max-height:380px;overflow:auto;padding:4px}
+.m{max-width:80%;padding:10px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+.m.me{align-self:flex-end;background:var(--mist);border-color:var(--g)}
+.m b{display:block;font-size:13px}
+.row{display:flex;gap:8px;margin-top:10px}.row input,.row select,.row textarea{flex:1;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg)}
+.thread{display:flex;justify-content:space-between;width:100%;text-align:left;margin-bottom:6px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;display:none;z-index:9}
+dialog{border:0;border-radius:18px;padding:22px;max-width:440px;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.cert{border:3px double var(--g);border-radius:14px;padding:16px;text-align:center}
+.rc td:nth-child(2){white-space:nowrap}
+.note{font-size:13px;color:var(--mute);margin-top:18px}
+</style>
+<main>
+  <nav id="tabs" aria-label="Sections"></nav>
+  <section id="view" aria-live="polite"></section>
+</main>
+<p class="note" style="max-width:1240px;margin:0 auto 24px;padding:0 16px">Demo only: every child, family, doctor and message here is made up. Nothing is saved; refreshing resets the demo. <a href="/app">Start your school's free trial</a></p>
+<div class="toast" id="toast"></div>
+<dialog id="dlg"><div id="dlgbody"></div></dialog>
+
+<script>
+{
+const I={
+ today:'<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+ photo:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M21 17l-5-5-8 7"/>',mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+ chat:'<path d="M4 5h16v11H9l-5 4z"/>',heart:'<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
+ food:'<path d="M7 3v8a2 2 0 0 0 4 0V3M9 11v10M16 3c-2 2-2 7 0 8v10"/>',book:'<path d="M4 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4zM20 4h-6M20 4v14h-6"/>',
+ star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/>',
+ rss:'<path d="M5 19h.01M5 12a7 7 0 0 1 7 7M5 5a14 14 0 0 1 14 14"/>',users:'<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 4a3 3 0 0 1 0 6M21 20a6 6 0 0 0-4-5.6"/>',
+ chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',file:'<path d="M6 2h9l5 5v15H6zM14 2v6h6"/>',shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+ db:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+ work:'<path d="M4 17l6-10 4 6 2-3 4 7z"/>',nap:'<path d="M20 15A8 8 0 1 1 9 4a7 7 0 0 0 11 11z"/>',tree:'<path d="M12 3l6 9h-4l4 6H6l4-6H6zM12 18v3"/>',
+ drop:'<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>',smile:'<circle cx="12" cy="12" r="9"/><path d="M8 14a5 5 0 0 0 8 0M9 9h.01M15 9h.01"/>',
+ pill:'<rect x="3" y="9" width="18" height="6" rx="3" transform="rotate(-45 12 12)"/><path d="M9 9l6 6"/>',pen:'<path d="M4 20l4-1 11-11-3-3L5 16zM14 6l3 3"/>',
+ alert:'<path d="M12 3l10 18H2zM12 10v5M12 18h.01"/>',award:'<circle cx="12" cy="9" r="6"/><path d="M8.5 14L7 22l5-3 5 3-1.5-8"/>',
+ cloud:'<path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8z"/>',flow:'<circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M9 6h6a3 3 0 0 1 3 3v6"/>'
+};
+const ic=(k)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const now=()=>new Date().toLocaleTimeString('en-CA',{hour:'numeric',minute:'2-digit'});
+const COL=['#00a862','#2563eb','#d97706','#9333ea','#db2777','#0891b2','#65a30d','#dc2626'];
+
+const kids=[
+ {id:1,n:'Maya Chen',lvl:'Casa',gr:'JK',al:['Peanut (severe)'],epi:1,diet:'',med:'',doc:'Dr. Anita Rao, Riverside Family Health, 519-555-0142',photo:1},
+ {id:2,n:'Leo Okafor',lvl:'Casa',gr:'SK',al:[],diet:'Vegetarian',med:'',doc:'Dr. Paul Martin, Hespeler Clinic, 519-555-0188',photo:1},
+ {id:3,n:'Ava Singh',lvl:'Casa',gr:'JK',al:['Dairy'],diet:'',med:'Asthma: inhaler in office',doc:'Dr. Leah Kim, Preston Medical, 519-555-0117',photo:1},
+ {id:4,n:'Noah Tremblay',lvl:'Casa',gr:'SK',al:[],diet:'Halal',med:'',doc:'Dr. Omar Haddad, Galt Health Centre, 519-555-0164',photo:0},
+ {id:5,n:'Zara Ahmed',lvl:'Casa',gr:'JK',al:['Egg'],diet:'',med:'',doc:'Dr. Anita Rao, Riverside Family Health, 519-555-0142',photo:1},
+ {id:6,n:'Ethan Wright',lvl:'Casa',gr:'SK',al:[],diet:'',med:'Care plan on file',doc:'Dr. Paul Martin, Hespeler Clinic, 519-555-0188',photo:1}
+];
+const S={role:'parent',tab:'today',child:1,sel:null,act:null,opt:null,range:'Week',thread:1,alert:null,acked:false,
+ log:[
+  {k:1,t:'8:35 AM',a:'work',d:'Arrived happy. Chose the pink tower.'},
+  {k:1,t:'9:40 AM',a:'work',d:'Sandpaper letters: s, m, a. Traced each three times.'},
+  {k:1,t:'10:15 AM',a:'food',d:'Snack: apple slices and crackers. Ate all.'},
+  {k:1,t:'11:00 AM',a:'tree',d:'Outdoor: garden beds, watered the beans.'},
+  {k:1,t:'12:00 PM',a:'food',d:'Lunch: lentil soup and rice. Ate some.'},
+  {k:1,t:'12:45 PM',a:'nap',d:'Rest: slept 1 h 10 min.'},
+  {k:2,t:'9:10 AM',a:'work',d:'Golden bead material: built 1,000.'},
+  {k:3,t:'10:05 AM',a:'pill',d:'Inhaler, 2 puffs, given by Ms. Diaz. Consent on file.'}
+ ],
+ inbox:[
+  {id:1,fam:'Chen family',k:1,unread:0,m:[{f:'Ms. Diaz',t:'Mon 3:10 PM',x:'Maya read her first three-letter word today: "cat"!'},{f:'Wei Chen',t:'Mon 6:22 PM',x:'That made our week. Thank you!',me:1}]},
+  {id:2,fam:'Okafor family',k:2,unread:1,m:[{f:'Ada Okafor',t:'Today 7:48 AM',x:'Leo will be picked up by his grandmother at 2 pm today.'}]},
+  {id:3,fam:'Singh family',k:3,unread:1,urgent:1,m:[{f:'Raj Singh',t:'Today 8:02 AM',x:'Ava coughed a lot last night. Please watch her asthma and use the inhaler if needed.'}]}
+ ],
+ chat:[{f:'Ms. Diaz (teacher)',t:'Mon',x:'Reminder: Friday is pyjama day. Please send slippers.',staff:1},{f:'Ada Okafor',t:'Mon',x:'Does anyone have a spare indoor shoe size 11? Leo outgrew his.'},{f:'Priya Ahmed',t:'Tue',x:'Ada, we have a pair we can bring Thursday!'}],
+ awards:[{k:1,a:'Grace and Courtesy',d:'Dec 12',by:'Ms. Diaz'},{k:2,a:'Peacemaker',d:'Dec 10',by:'Ms. Diaz'},{k:5,a:'Helper of the Week',d:'Dec 5',by:'Mr. Patel'}],
+ rc:{status:'Draft',lvl:{Language:'Developing well',Mathematics:'Developing well','Practical life':'Strong','Sensorial':'Strong',Culture:'Beginning'},cm:'Maya concentrates deeply on sensorial work and is beginning to blend sounds into words. Next term we will build on her love of the garden with plant life cycles.'},
+ audit:[]
+};
+const K=id=>kids.find(k=>k.id===id);
+const ini=n=>n.split(' ').map(w=>w[0]).join('');
+const av=(k,s=64)=>`<div class="av" style="background:${COL[k.id%8]};width:${s}px;height:${s}px;font-size:${s/2.6}px">${ini(k.n)}</div>`;
+const alTags=k=>k.al.map(a=>`<span class="tag t-red">${ic('alert').replace('<svg','<svg width="14" height="14"')}${esc(a)}</span>`).join('')+(k.med?`<span class="tag t-amb">${esc(k.med)}</span>`:'')+(k.diet?`<span class="tag t-g">${esc(k.diet)}</span>`:'');
+const toast=m=>{const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2600)};
+const audit=(who,what)=>S.audit.unshift({t:now(),who,what});
+
+const ROLES={
+ parent:{l:'Parent',tabs:[['today','Today','today'],['photos','Photos','photo'],['inbox','Messages','mail'],['chat','Class chat','chat'],['learning','Learning','book'],['health','Health','heart'],['meals','Meal plan','food'],['news','News','rss']]},
+ teacher:{l:'Teacher',tabs:[['class','My class','users'],['inbox','Inbox','mail'],['chat','Class chat','chat'],['report','Report cards','file'],['awards','Awards','award'],['curric','Curriculum','book']]},
+ principal:{l:'Principal',tabs:[['overview','Overview','chart'],['alert','Emergency alert','bell'],['reports','Reports','file'],['awards','Awards','award']]},
+ office:{l:'Office admin',tabs:[['students','Students','users'],['meals','Meal plan','food'],['news','News and feeds','rss']]},
+ it:{l:'IT and back end',tabs:[['data','Data location','cloud'],['flows','Automations','flow'],['access','Access','shield'],['audit','Audit log','db']]}
+};
+const unread=()=>S.inbox.reduce((a,t)=>a+t.unread,0);
+
+function drawRoles(){$('roles').innerHTML=Object.entries(ROLES).map(([k,r])=>`<button data-role="${k}" aria-pressed="${S.role===k}">${r.l}</button>`).join('')}
+function drawTabs(){$('tabs').innerHTML=ROLES[S.role].tabs.map(([k,l,i])=>`<button data-tab="${k}" aria-current="${S.tab===k}">${ic(i)}${l}${k==='inbox'&&S.role==='teacher'&&unread()?`<span class="badge">${unread()}</span>`:''}</button>`).join('')}
+function drawAlert(){const on=S.alert&&!S.acked;$('alertbar').style.display=on?'block':'none';if(on)$('alerttext').textContent='⚠ '+S.alert}
+
+const V={};
+V.today=()=>{const k=K(S.child),l=S.log.filter(x=>x.k===k.id);return `
+ <div class="hero">${av(k)}<div><h2>${esc(k.n.split(' ')[0])}'s day</h2><p class="sub" style="margin:0">${k.lvl} (${k.gr}) · Ms. Diaz's class · Present since 8:35 AM</p><div>${alTags(k)}</div></div></div>
+ <div class="grid" style="margin-bottom:16px">
+  <div class="card"><h3>Mood</h3><div class="big">Happy</div><p class="small">Noted at 11:00 AM</p></div>
+  <div class="card"><h3>Ate</h3><div class="big">2 of 2</div><p class="small">Snack all, lunch some</p></div>
+  <div class="card"><h3>Rest</h3><div class="big">1h 10m</div><p class="small">12:45 PM to 1:55 PM</p></div>
+ </div>
+ <div class="card"><h3>Timeline</h3><ul class="tl">${l.map(x=>`<li><span class="small">${x.t}</span><span class="ic">${ic(x.a)}</span><span>${esc(x.d)}</span></li>`).join('')||'<li>No entries yet.</li>'}</ul></div>`};
+
+V.photos=()=>{const sets={Day:['Pink tower','Garden beans','Story circle','Snack table'],Week:['Mon: painting','Tue: bead chains','Wed: garden','Thu: music','Fri: pyjama day','Pink tower','Story circle','Snack table'],Month:['Dec week 1','Dec week 2','Dec week 3','Winter concert','Field trip','Baking day'],Year:['September','October','November','December']};const s=sets[S.range];return `
+ <h2>Photos</h2><p class="sub">Only photos of Maya. Back up a whole day, week, month or year in one tap.</p>
+ <div class="seg" role="group" aria-label="Range">${Object.keys(sets).map(r=>`<button data-range="${r}" aria-pressed="${S.range===r}">${r}</button>`).join('')}</div>
+ <div class="photos">${s.map((x,i)=>`<div class="ph" style="background:${COL[(i+2)%8]}">${ic('photo').replace('<svg','<svg width="22" height="22"')}<span>${esc(x)}</span></div>`).join('')}</div>
+ <div class="row"><button class="pri" data-backup>Back up this ${S.range.toLowerCase()} (${s.length*(S.range==='Year'?60:S.range==='Month'?12:1)} photos)</button></div>
+ <p class="small">Real version: one zip file from the school's SharePoint, stored in Canada.</p>`};
+
+function threadView(t,me){return `<div class="card"><h3>${esc(t.fam)} · re: ${esc(K(t.k).n)}</h3><div class="msgs">${t.m.map(m=>`<div class="m ${(me==='parent'?m.me:!m.me&&m.f.startsWith('Ms.'))?'me':''}"><b>${esc(m.f)} · ${esc(m.t)}</b>${esc(m.x)}</div>`).join('')}</div>
+ <form class="row" data-send="${t.id}"><input id="msg${t.id}" aria-label="Write a message" placeholder="Write a message"><button class="pri">Send</button></form><p class="small">Private: only this family, the class teachers and the principal can see this.</p></div>`}
+V.inbox=()=>{if(S.role==='parent')return `<h2>Messages</h2><p class="sub">Your private thread with Maya's teachers.</p>${threadView(S.inbox[0],'parent')}`;
+ const t=S.inbox.find(x=>x.id===S.thread);return `<h2>Inbox</h2><p class="sub">One private thread per family. Urgent and health messages are also flagged to the office.</p>
+ <div class="grid" style="grid-template-columns:minmax(0,280px) minmax(0,1fr)">
+  <div>${S.inbox.map(x=>`<button class="thread" data-thread="${x.id}" style="${x.id===S.thread?'border-color:var(--g)':''}"><span>${esc(x.fam)}${x.urgent?' <span class="tag t-red">Health</span>':''}</span>${x.unread?`<span class="badge">${x.unread}</span>`:''}</button>`).join('')}</div>
+  ${threadView(t,'teacher')}</div>`};
+
+V.chat=()=>`<h2>Class chat</h2><p class="sub">Ms. Diaz's Casa class · 22 parents · moderated by staff</p>
+ <div class="card"><div class="msgs">${S.chat.map(m=>`<div class="m ${m.staff?'me':''}"><b>${esc(m.f)} · ${esc(m.t)}</b>${esc(m.x)}</div>`).join('')}</div>
+ <form class="row" data-chat><input id="chatin" aria-label="Post to class chat" placeholder="Post to the class"><button class="pri">Post</button></form>
+ <p class="small">Please keep health, behaviour and private matters to Messages. Runs on Microsoft Teams; parents join as guests.</p></div>`;
+
+V.learning=()=>{const k=K(S.child);const aw=S.awards.filter(a=>a.k===k.id);return `<h2>Learning</h2><p class="sub">What Maya is working on this month, her awards and her report card.</p>
+ <div class="grid">
+  <div class="card"><h3>December lessons (Casa)</h3>${[['Language','Sandpaper letters, sound games','Kindergarten: communication'],['Mathematics','Number rods 1 to 10','Kindergarten: problem solving'],['Culture','Plant parts, winter in Canada','Kindergarten: belonging'],['Practical life','Pouring, buttoning frame','Kindergarten: self-regulation']].map(r=>`<p style="margin:0 0 10px"><b>${r[0]}:</b> ${r[1]}<br><span class="small">Ontario link: ${r[2]}</span></p>`).join('')}</div>
+  <div class="card"><h3>Awards</h3>${aw.map(a=>`<div class="cert"><div style="color:var(--g)">${ic('award').replace('<svg','<svg width="34" height="34"')}</div><b>${esc(a.a)}</b><p class="small" style="margin:4px 0 0">${esc(a.d)} · from ${esc(a.by)}</p></div>`).join('')||'<p>No awards yet.</p>'}</div>
+  <div class="card"><h3>Report card</h3><p>Term 1 · ${S.rc.status==='Published'?'<span class="tag t-g">Ready</span>':'<span class="tag t-amb">Coming in January</span>'}</p>${S.rc.status==='Published'?`<p>${esc(S.rc.cm)}</p><button data-dlg="rcview">Open PDF</button>`:'<p class="small">You will get an email when it is ready.</p>'}</div>
+ </div>`};
+
+V.health=()=>{const k=K(S.child);return `<h2>Health and food</h2><p class="sub">Changes you make go to the office for approval, then update everywhere.</p>
+ <div class="grid">
+  <div class="card"><h3>Allergies</h3>${alTags(k)}<p>EpiPen at school: <b>${k.epi?'Yes, in classroom and office':'No'}</b></p><p class="small">Last reviewed Sept 3 by the office</p></div>
+  <div class="card"><h3>Family doctor</h3><p>${esc(k.doc)}</p><p class="small">Health card number is not stored here.</p></div>
+  <div class="card"><h3>Emergency contacts</h3><p>Wei Chen (parent) · 519-555-0101<br>Lin Chen (parent) · 519-555-0102<br>Mei Zhang (grandmother) · 519-555-0103</p></div>
+ </div><div class="row"><button class="pri" data-req>Request a change</button></div>`};
+
+const MEALS=[['Mon','Lentil soup, rice, carrots',['None']],['Tue','Pasta with tomato sauce, peas',['Wheat']],['Wed','Bean and cheese quesadilla',['Wheat','Dairy']],['Thu','Chicken stir fry, rice',['Soy']],['Fri','Egg fried rice, broccoli',['Egg','Soy']]];
+V.meals=()=>{const showAll=S.role!=='parent';const k=K(S.child);return `<h2>Meal plan</h2><p class="sub">Week of Dec 14. ${showAll?'Allergy check runs against every child automatically.':'Dishes are checked against Maya\'s allergies.'}</p>
+ <div class="scroll"><table><thead><tr><th>Day</th><th>Lunch</th><th>Contains</th><th>${showAll?'Children flagged':'For Maya'}</th></tr></thead><tbody>${MEALS.map(m=>{const hit=kids.filter(c=>c.al.some(a=>m[2].some(x=>a.startsWith(x))));return `<tr><td><b>${m[0]}</b></td><td>${m[1]}</td><td>${m[2].join(', ')}</td><td>${showAll?(hit.map(c=>`<span class="tag t-red">${esc(c.n)}</span>`).join('')||'<span class="tag t-g">None</span>'):(hit.some(c=>c.id===k.id)?'<span class="tag t-red">Substitute served</span>':'<span class="tag t-g">OK</span>')}</td></tr>`}).join('')}</tbody></table></div>
+ ${S.role==='office'?'<div class="row"><button class="pri" data-publish>Publish next week\'s menu</button></div>':''}`};
+
+V.news=()=>`<h2>News${S.role==='office'?' and feeds':''}</h2><p class="sub">School posts and trusted outside feeds, all on the intranet home page.</p>
+ <div class="grid">${[['School','Winter concert Thursday 6 pm in the gym','Dec 15'],['School','Pyjama day Friday','Dec 14'],['Ministry of Education (RSS)','Ontario education news feed item','Dec 14'],['Public health (RSS)','Flu season reminders for families','Dec 12'],['Weather (RSS)','Snow squall watch for Waterloo Region','Dec 16']].map(n=>`<div class="card"><span class="tag ${n[0]==='School'?'t-g':'t-amb'}">${n[0]}</span><h3 style="margin-top:8px">${n[1]}</h3><p class="small">${n[2]}</p></div>`).join('')}</div>
+ ${S.role==='office'?'<p class="small">Feeds are pulled every 30 minutes by an automation. Only approved feeds are shown.</p>':''}`;
+
+V.class=()=>{const k=S.sel&&K(S.sel);const A=[['work','Work'],['food','Meal'],['nap','Rest'],['tree','Outdoor'],['drop','Toilet'],['smile','Mood'],['pill','Medication'],['pen','Note']];
+ const O={work:['Chose work','Finished work','Repeated work'],food:['Ate all','Ate some','Ate none'],nap:['Slept','Rested, no sleep'],tree:['Played well','Stayed in'],drop:['Dry','Changed'],smile:['Happy','Calm','Upset'],pill:['Given as per plan'],pen:['Note for family']};
+ return `<h2>My class</h2><p class="sub">Step ${k?(S.act?'3':'2'):'1'} of 3 · ${k?(S.act?'Pick one, then save':'Tap what happened'):'Tap a child'}</p>
+ <div class="kids">${kids.map(c=>`<button class="kid" data-kid="${c.id}" aria-pressed="${S.sel===c.id}">${av(c,52)}<b>${esc(c.n.split(' ')[0])}</b><span>${c.al.length?`<span class="tag t-red">${esc(c.al[0].split(' ')[0])}</span>`:''}${c.med?'<span class="tag t-amb">Med</span>':''}</span><span class="small">${(n=>n+(n===1?' entry':' entries'))(S.log.filter(x=>x.k===c.id).length)}</span></button>`).join('')}</div>
+ ${k?`<div class="acts">${A.map(([a,l])=>`<button data-act="${a}" aria-pressed="${S.act===a}" style="${S.act===a?'border-color:var(--g);background:var(--mist)':''}">${ic(a)}${l}</button>`).join('')}</div>`:''}
+ ${S.act?`<div class="opts">${O[S.act].map(o=>`<button data-opt="${o}" aria-pressed="${S.opt===o}">${o}</button>`).join('')}</div><div class="row"><input id="logdetail" aria-label="Extra detail" placeholder="Extra detail (optional)"><button class="pri" data-save ${S.opt?'':'disabled'}>Save</button></div>`:''}`};
+
+V.report=()=>{const k=K(1);return `<h2>Report cards</h2><p class="sub">Term 1 · ${esc(k.n)} · Casa (Kindergarten layout). Lessons completed are pre-filled from the curriculum plan.</p>
+ <div class="card"><div class="scroll"><table class="rc"><thead><tr><th>Area</th><th>Progress</th><th>Lessons done</th></tr></thead><tbody>${Object.keys(S.rc.lvl).map((a,i)=>`<tr><td><b>${a}</b></td><td><select id="rc${i}" data-rc="${a}">${['Beginning','Developing well','Strong'].map(o=>`<option ${S.rc.lvl[a]===o?'selected':''}>${o}</option>`).join('')}</select></td><td><div class="bar"><i style="width:${[70,55,90,85,40][i]}%"></i></div><span class="small">${[14,11,18,17,8][i]} of 20</span></td></tr>`).join('')}</tbody></table></div>
+ <label for="rccm"><b>Comment</b></label><div class="row"><textarea id="rccm" rows="4">${esc(S.rc.cm)}</textarea></div>
+ <div class="row"><button data-rcsave>Save draft</button><button class="pri" data-rcsend>Send to principal</button></div><p class="small">Status: <b>${S.rc.status}</b></p></div>`};
+
+const AW=['Grace and Courtesy','Peacemaker','Reading Milestone','Helper of the Week','Perfect Attendance'];
+V.awards=()=>`<h2>Awards</h2><p class="sub">${S.role==='teacher'?'Pick a child and an award. Families see it straight away.':'Awards given across the school, so recognition is spread fairly.'}</p>
+ ${S.role==='teacher'?`<form class="card" data-award><div class="row"><select id="awk" aria-label="Child">${kids.map(c=>`<option value="${c.id}">${esc(c.n)}</option>`).join('')}</select><select id="awa" aria-label="Award">${AW.map(a=>`<option>${a}</option>`).join('')}</select><button class="pri">Give award</button></div></form>`:''}
+ <div class="card" style="margin-top:14px"><table><thead><tr><th>Child</th><th>Award</th><th>Date</th><th>From</th></tr></thead><tbody>${S.awards.map(a=>`<tr><td>${esc(K(a.k).n)}</td><td>${esc(a.a)}</td><td>${esc(a.d)}</td><td>${esc(a.by)}</td></tr>`).join('')}</tbody></table></div>
+ ${S.role==='principal'?`<div class="card" style="margin-top:14px"><h3>Per class this term</h3>${[['Casa (Ms. Diaz)',14],['Casa (Mr. Patel)',9],['Lower El',12],['Upper El',6],['Adolescent',4]].map(r=>`<p style="margin:6px 0">${r[0]} · ${r[1]}</p><div class="bar"><i style="width:${r[1]/14*100}%"></i></div>`).join('')}</div>`:''}`;
+
+V.curric=()=>`<h2>Curriculum for the year</h2><p class="sub">Casa · Montessori areas mapped to the Ontario Kindergarten Program</p>
+ <div class="scroll"><table><thead><tr><th>Month</th><th>Language</th><th>Mathematics</th><th>Culture</th></tr></thead><tbody>${[['Sep','Sound games','Number rods','Land and water'],['Oct','Sandpaper letters','Spindle box','Continents'],['Nov','Moveable alphabet','Teen board','Seasons'],['Dec','Phonetic reading','Golden beads','Plants and winter'],['Jan','Word lists','Addition strip','Animals of Canada'],['Feb','Sentences','Stamp game','Community helpers']].map(r=>`<tr>${r.map((c,i)=>`<td>${i?c:'<b>'+c+'</b>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+ <p class="small">Lower El (Gr 1 to 3), Upper El (Gr 4 to 6) and Adolescent (Gr 7 and 8) follow the Ontario elementary subjects.</p>`;
+
+V.overview=()=>{const logged=new Set(S.log.map(x=>x.k)).size;return `<h2>Today at Maple Grove</h2><p class="sub">Wednesday, December 16</p>
+ <div class="grid">
+  <div class="card"><h3>Present</h3><div class="big">142 / 150</div><p class="small">8 absent, all reported by families</p></div>
+  <div class="card"><h3>Casa daily logs</h3><div class="big">${logged} / ${kids.length}</div><div class="bar" style="margin-top:10px"><i style="width:${logged/kids.length*100}%"></i></div><p class="small">${kids.filter(c=>!S.log.some(x=>x.k===c.id)).map(c=>c.n.split(' ')[0]).join(', ')||'All'} still need a log</p></div>
+  <div class="card"><h3>Health today</h3><div class="big">1</div><p class="small">Medication given (Ava, inhaler). 0 incidents.</p></div>
+  <div class="card"><h3>Unread family messages</h3><div class="big">${unread()}</div><p class="small">1 flagged for health</p></div>
+  <div class="card"><h3>Report cards</h3><div class="big">${S.rc.status==='Sent to principal'?'1 to approve':'0 waiting'}</div>${S.rc.status==='Sent to principal'?'<button class="pri" data-approve style="margin-top:10px">Approve and publish</button>':''}</div>
+  <div class="card"><h3>Lunch allergy flags</h3><div class="big">1</div><p class="small">Fri: egg fried rice, Zara needs a substitute</p></div>
+ </div>`};
+
+const TPL={Lockdown:'LOCKDOWN at Maple Grove. Children are safe with staff. Do not come to the school or call. Wait for the next update.','Hold and secure':'HOLD AND SECURE: police activity nearby. Doors locked, classes continue inside.','Weather closure':'School closes at 1 pm today due to snow squalls. Please pick up your child by 1:30 pm.','Early closure':'School closes early today. Please pick up your child by 2 pm.','All clear':'ALL CLEAR. Normal routines have resumed. Thank you.'};
+V.alert=()=>`<h2>Emergency alert</h2><p class="sub">Pick a template, check the words, send. Goes to email, Teams and a red banner on every screen.</p>
+ <form class="card" data-alert><label for="tpl"><b>1. Template</b></label><div class="row"><select id="tpl">${Object.keys(TPL).map(k=>`<option>${k}</option>`).join('')}</select></div>
+ <label for="alertmsg" style="display:block;margin-top:12px"><b>2. Message</b></label><div class="row"><textarea id="alertmsg" rows="3">${TPL.Lockdown}</textarea></div>
+ <p><b>3. Send to:</b> All families (150), all staff (24)</p><button class="pri" style="background:var(--red);border-color:var(--red)">Review and send</button></form>
+ ${S.alert?`<div class="card" style="margin-top:14px"><h3>Last alert</h3><p>${esc(S.alert)}</p><div class="bar"><i style="width:${S.acked?64:41}%"></i></div><p class="small">${S.acked?96:61} of 150 families tapped "Got it"</p></div>`:''}`;
+
+V.reports=()=>`<h2>Reports</h2><p class="sub">Every report reads from the same lists, so the numbers always match.</p>
+ <div class="grid">${[['Daily activity sheet','One page per child, sent to families at 4 pm'],['Class summary','Meals, rest and mood by child for any date range'],['Medication log','Every dose: time, amount, staff, consent'],['Incident log','What happened, first aid, when parents were told'],['Attendance','Daily and monthly, with reasons'],['Monthly export','Excel file of all of the above']].map(r=>`<div class="card"><h3>${r[0]}</h3><p class="small">${r[1]}</p><button data-run="${r[0]}">Run</button></div>`).join('')}</div>`;
+
+V.students=()=>`<h2>Students</h2><p class="sub">The single record every screen reads from. Health columns are visible to named staff only.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Child</th><th>Level</th><th>Allergies and needs</th><th>Family doctor</th><th>Photo consent</th></tr></thead><tbody>${kids.map(k=>`<tr><td><b>${esc(k.n)}</b></td><td>${k.lvl} (${k.gr})</td><td>${alTags(k)||'None'}</td><td>${esc(k.doc)}</td><td>${k.photo?'Yes':'<span class="tag t-amb">No</span>'}</td></tr>`).join('')}</tbody></table></div>
+ <div class="row"><button class="pri" data-add>Add a student</button><button data-req2>1 change waiting for approval</button></div>`;
+
+V.data=()=>`<h2>Where the data lives</h2><p class="sub">Everything personal sits in the school's own Microsoft 365 account, created in Canada.</p>
+ <div class="scroll"><table><thead><tr><th>What</th><th>Stored in</th><th>Location</th></tr></thead><tbody>${[['Student, health, daily log lists','SharePoint','Canada'],['Photos and report card PDFs','SharePoint libraries','Canada'],['Private inbox','SharePoint list "Messages"','Canada'],['Class chat','Microsoft Teams','Canada'],['Email notices','Exchange Online','Canada'],['Apps and automations','Power Platform, Canada region','Canada'],['Sign-in identities','Microsoft Entra ID','May be outside Canada'],['Microsoft Forms','Not used for personal information','n/a']].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]==='Canada'?'<span class="tag t-g">Canada</span>':`<span class="tag t-amb">${r[2]}</span>`}</td></tr>`).join('')}</tbody></table></div>`;
+
+V.flows=()=>`<h2>Automations</h2><p class="sub">The flows that keep one source of truth in sync.</p>
+ <div class="scroll"><table><thead><tr><th>Automation</th><th>Runs</th><th>Last run</th><th>Status</th></tr></thead><tbody>${[['Daily summary email to families','4:00 PM daily','Yesterday 4:00 PM','OK'],['Allergy check on new menu','When menu published','Dec 11','OK'],['Photo filing (Year/Month/Week/Day)','On upload','12:52 PM','OK'],['RSS feed pull','Every 30 min','12:30 PM','OK'],['Emergency alert send','On demand','Never','Ready'],['Remove parents from class team','When child leaves','Nov 28','OK'],['Health word flag in inbox','On new message','8:02 AM','OK']].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td><span class="tag t-g">${r[3]}</span></td></tr>`).join('')}</tbody></table></div>`;
+
+V.access=()=>`<h2>Who can see what</h2><p class="sub">Staff sign in with multi-factor. Parents are guests with an email code.</p>
+ <div class="scroll"><table><thead><tr><th>Area</th><th>Parent</th><th>Teacher</th><th>Principal</th><th>Office</th></tr></thead><tbody>${[['Own child daily log','Yes','Own class','All','All'],['Health records','Own child','Own class (read)','All','Edit'],['Private inbox','Own thread','Own families','All','Flagged only'],['Report cards','Own child (published)','Own class','Approve','Read'],['Emergency alerts','Receive','Receive','Send','Send']].map(r=>`<tr>${r.map((c,i)=>`<td>${i?c:'<b>'+c+'</b>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+
+V.audit=()=>`<h2>Audit log</h2><p class="sub">Every change in this demo is recorded here, like the real Microsoft 365 audit log.</p>
+ <div class="card">${S.audit.length?`<ul class="tl">${S.audit.map(a=>`<li><span class="small">${a.t}</span><span class="ic">${ic('db')}</span><span><b>${esc(a.who)}</b> ${esc(a.what)}</span></li>`).join('')}</ul>`:'<p>Nothing yet. Try logging an activity as a teacher, then come back.</p>'}</div>`;
+
+function draw(){drawRoles();drawTabs();drawAlert();$('view').innerHTML=V[S.tab]()}
+function dlg(html){$('dlgbody').innerHTML=html;const d=$('dlg');try{d.showModal()}catch(e){d.setAttribute('open','')}}
+function close(){const d=$('dlg');try{d.close()}catch(e){d.removeAttribute('open')}}
+
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.role){S.role=d.role;S.tab=ROLES[d.role].tabs[0][0];S.sel=S.act=S.opt=null;draw();return}
+ if(d.tab){S.tab=d.tab;draw();return}
+ if(d.range){S.range=d.range;draw();return}
+ if('backup' in d){audit('Wei Chen (parent)','backed up '+S.range.toLowerCase()+' photos');toast('Zip file ready: Maya-'+S.range+'-photos.zip');return}
+ if(d.thread){S.thread=+d.thread;const t=S.inbox.find(x=>x.id===S.thread);t.unread=0;draw();return}
+ if(d.kid){S.sel=+d.kid;S.act=S.opt=null;draw();return}
+ if(d.act){S.act=d.act;S.opt=null;draw();return}
+ if(d.opt){S.opt=d.opt;const v=$('logdetail')?.value||'';draw();if($('logdetail'))$('logdetail').value=v;return}
+ if('save' in d){const k=K(S.sel);const x=$('logdetail').value.trim();S.log.push({k:k.id,t:now(),a:S.act,d:S.opt+(x?'. '+x:'')});audit('Ms. Diaz (teacher)','logged "'+S.opt+'" for '+k.n);toast('Saved. '+k.n.split(' ')[0]+'\'s family can see it now.');S.sel=S.act=S.opt=null;draw();return}
+ if('req' in d){dlg(`<h3>Request a change</h3><label for="chg">What should change?</label><div class="row"><textarea id="chg" rows="3">New allergy: tree nuts (mild)</textarea></div><div class="row"><button data-x>Cancel</button><button class="pri" data-reqok>Send to office</button></div>`);return}
+ if('reqok' in d){audit('Wei Chen (parent)','requested a health record change');close();toast('Sent. The office will approve it, then it updates everywhere.');return}
+ if('x' in d){close();return}
+ if('publish' in d){audit('Office admin','published next week\'s menu; allergy check ran');toast('Published. Kitchen and teachers notified of 1 allergy flag.');return}
+ if('add' in d||'req2' in d){toast('In the real Hub this opens the student form.');return}
+ if('rcsave' in d||'rcsend' in d){S.rc.cm=$('rccm').value;document.querySelectorAll('[data-rc]').forEach(s=>S.rc.lvl[s.dataset.rc]=s.value);if('rcsend' in d){S.rc.status='Sent to principal';audit('Ms. Diaz (teacher)','sent Maya Chen\'s report card for approval');toast('Sent. Switch to Principal to approve it.')}else toast('Draft saved');draw();return}
+ if('approve' in d){S.rc.status='Published';audit('Principal','approved and published Maya Chen\'s report card');toast('Published. The Chen family has been emailed.');draw();return}
+ if(d.dlg==='rcview'){dlg(`<div class="cert" style="text-align:left"><h3>Maple Grove Montessori · Term 1</h3><p><b>Maya Chen</b> · Casa (JK)</p>${Object.entries(S.rc.lvl).map(([a,v])=>`<p style="margin:4px 0">${a}: <b>${v}</b></p>`).join('')}<p>${esc(S.rc.cm)}</p></div><div class="row"><button class="pri" data-x>Close</button></div>`);return}
+ if(d.run){audit('Principal','ran report: '+d.run);toast(d.run+' ready (demo)');return}
+ if('alertok' in d){S.alert=$('dlgbody').dataset.msg;S.acked=false;audit('Principal','sent emergency alert');close();toast('Alert sent to 150 families and 24 staff');draw();return}
+});
+$('ack').onclick=()=>{S.acked=true;audit(ROLES[S.role].l,'acknowledged alert');draw()};
+document.addEventListener('change',e=>{if(e.target.id==='tpl')$('alertmsg').value=TPL[e.target.value]});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,d=f.dataset;
+ if(d.send){const t=S.inbox.find(x=>x.id===+d.send);const i=f.querySelector('input');if(!i.value.trim())return;const who=S.role==='parent'?'Wei Chen':'Ms. Diaz';t.m.push({f:who,t:'Today '+now(),x:i.value.trim(),me:S.role==='parent'?1:0});audit(who,'sent a private message to '+t.fam);draw();return}
+ if('chat' in d){const i=$('chatin');if(!i.value.trim())return;S.chat.push({f:S.role==='parent'?'Wei Chen':'Ms. Diaz (teacher)',t:'Today',x:i.value.trim(),staff:S.role!=='parent'});draw();return}
+ if('award' in d){const k=+$('awk').value,a=$('awa').value;S.awards.unshift({k,a,d:'Dec 16',by:'Ms. Diaz'});audit('Ms. Diaz (teacher)','gave "'+a+'" to '+K(k).n);toast('Award given. The family can see it now.');draw();return}
+ if('alert' in d){const msg=$('alertmsg').value.trim();dlg(`<h3 style="color:var(--red)">Send this alert now?</h3><p>${esc(msg)}</p><p class="small">To 150 families and 24 staff, by email, Teams and banner.</p><div class="row"><button data-x>Go back</button><button class="pri" data-alertok style="background:var(--red);border-color:var(--red)">Send now</button></div>`);$('dlgbody').dataset.msg=msg;return}
+});
+window.claude?.hot?.snapshot?.(()=>({role:S.role,tab:S.tab}));
+const st=window.claude?.hot?.data;if(st&&st.role&&ROLES[st.role]){S.role=st.role;S.tab=st.tab}
+draw();
+}
+</script>
+</body>
+</html>
