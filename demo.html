@@ -204,18 +204,25 @@ V.photos=()=>{const sets={Day:['Pink tower','Garden beans','Story circle','Snack
  <div class="row"><button class="pri" data-backup>Back up this ${S.range.toLowerCase()} (${s.length*(S.range==='Year'?60:S.range==='Month'?12:1)} photos)</button></div>
  <p class="small">Real version: one zip file, stored in Canada.</p>`};
 
-function threadView(t,me){return `<div class="card"><h3>${esc(t.fam)} · re: ${esc(K(t.k).n)}</h3><div class="msgs">${t.m.map(m=>`<div class="m ${(me==='parent'?m.me:!m.me&&m.f.startsWith('Ms.'))?'me':''}"><b>${esc(m.f)} · ${esc(m.t)}</b>${esc(m.x)}</div>`).join('')}</div>
+S.showArch=false;
+const isMineMsg=(m,me)=>me==='parent'?!!m.me:(!m.me&&/^Ms\./.test(m.f));
+const archKey=()=>S.role;
+const dBubble=(m,mine,ref,canDel)=>{const ar=(m.arch||[]).includes(archKey());return `<div class="m ${mine?'me':''}" style="${ar?'opacity:.6':''}"><b>${esc(m.f)} · ${esc(m.t)}${ar?' · archived':''}</b>${m.del?'<i class="small">Message deleted</i>':esc(m.x)}<button class="small" data-more="${ref}|${ar?1:0}|${(!m.del&&canDel)?1:0}" aria-label="More options for this message" style="min-height:32px;padding:2px 10px;margin-top:6px;display:flex">⋯ More</button></div>`};
+const archBtn=n=>n?`<button data-togglearch="1" class="small" style="min-height:36px">${S.showArch?'Hide archived':`Show archived (${n})`}</button>`:'';
+function threadView(t,me){const vis=t.m.map((m,i)=>[m,i]).filter(([m])=>S.showArch||!(m.arch||[]).includes(archKey()));const n=t.m.filter(m=>(m.arch||[]).includes(archKey())).length;
+ return `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><h3 style="margin:0">${esc(t.fam)} · re: ${esc(K(t.k).n)}</h3><div style="display:flex;gap:6px;flex-wrap:wrap">${archBtn(n)}${vis.length&&vis.some(([m])=>!(m.arch||[]).includes(archKey()))?`<button class="small" data-archthread="${t.id}" style="min-height:36px">Archive conversation</button>`:''}</div></div><div class="msgs">${vis.map(([m,i])=>{const mine=isMineMsg(m,me);return dBubble(m,mine,`msg|${t.id}|${i}`,mine||S.role==='principal')}).join('')||`<p class="small">${n?'Everything here is archived.':'No messages yet.'}</p>`}</div>
  <form class="row" data-send="${t.id}"><input id="msg${t.id}" aria-label="Write a message" placeholder="Write a message"><button class="pri">Send</button></form><p class="small">Private: only this family, the class teachers and the principal can see this.</p></div>`}
-V.inbox=()=>{if(S.role==='parent')return `<h2>Messages</h2><p class="sub">Your private thread with Maya's teachers.</p>${threadView(S.inbox[0],'parent')}`;
- const t=S.inbox.find(x=>x.id===S.thread);return `<h2>Inbox</h2><p class="sub">One private thread per family. Urgent and health messages are also flagged to the office.</p>
+V.inbox=()=>{if(S.role==='parent')return `<h2>Messages</h2><p class="sub">Your private thread with Maya's teachers. Tap ⋯ More on a message to archive or delete it.</p>${threadView(S.inbox[0],'parent')}`;
+ const t=S.inbox.find(x=>x.id===S.thread);return `<h2>Inbox</h2><p class="sub">One private thread per family. Urgent and health messages are also flagged to the office. Tap ⋯ More to archive or delete.</p>
  <div class="grid" style="grid-template-columns:minmax(0,280px) minmax(0,1fr)">
   <div>${S.inbox.map(x=>`<button class="thread" data-thread="${x.id}" style="${x.id===S.thread?'border-color:var(--g)':''}"><span>${esc(x.fam)}${x.urgent?' <span class="tag t-red">Health</span>':''}</span>${x.unread?`<span class="badge">${x.unread}</span>`:''}</button>`).join('')}</div>
   ${threadView(t,'teacher')}</div>`};
 
-V.chat=()=>`<h2>Class chat</h2><p class="sub">Ms. Diaz's Casa class · 22 parents · moderated by staff</p>
- <div class="card"><div class="msgs">${S.chat.map(m=>`<div class="m ${m.staff?'me':''}"><b>${esc(m.f)} · ${esc(m.t)}</b>${esc(m.x)}</div>`).join('')}</div>
+V.chat=()=>{const staff=S.role!=='parent';const vis=S.chat.map((m,i)=>[m,i]).filter(([m])=>S.showArch||!(m.arch||[]).includes(archKey()));const n=S.chat.filter(m=>(m.arch||[]).includes(archKey())).length;
+ return `<h2>Class chat</h2><p class="sub">Ms. Diaz's Casa class · 22 parents · moderated by staff. Tap ⋯ More to archive or delete.</p>
+ <div class="card">${n?`<div style="margin-bottom:8px">${archBtn(n)}</div>`:''}<div class="msgs">${vis.map(([m,i])=>{const mine=staff?!!m.staff:m.f==='Wei Chen';return dBubble(m,mine,`post|0|${i}`,staff||mine)}).join('')||`<p class="small">${n?'Everything here is archived.':'No posts yet.'}</p>`}</div>
  <form class="row" data-chat><input id="chatin" aria-label="Post to class chat" placeholder="Post to the class"><button class="pri">Post</button></form>
- <p class="small">Please keep health, behaviour and private matters to Messages. Runs on Microsoft Teams; parents join as guests.</p></div>`;
+ <p class="small">Please keep health, behaviour and private matters to Messages.</p></div>`};
 
 V.learning=()=>{const k=K(S.child);const aw=S.awards.filter(a=>a.k===k.id);return `<h2>Learning</h2><p class="sub">What Maya is working on this month, her awards and her report card.</p>
  <div class="grid">
@@ -304,9 +311,17 @@ function close(){const d=$('dlg');try{d.close()}catch(e){d.removeAttribute('open
 
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.role){S.role=d.role;S.tab=ROLES[d.role].tabs[0][0];S.sel=S.act=S.opt=null;draw();return}
- if(d.tab){S.tab=d.tab;draw();return}
+ if(d.tab){S.showArch=false;S.tab=d.tab;draw();return}
  if(d.range){S.range=d.range;draw();return}
  if('backup' in d){audit('Wei Chen (parent)','backed up '+S.range.toLowerCase()+' photos');toast('Zip file ready: Maya-'+S.range+'-photos.zip');return}
+ if(d.more){const [k,tid,i,ar,cd]=d.more.split('|');const m=k==='msg'?S.inbox.find(x=>x.id===+tid).m[+i]:S.chat[+i];
+  dlg(`<h3>Message options</h3><div style="display:grid;gap:10px;margin-top:12px"><button class="pri" id="m-arch">${ar==='1'?'Unarchive':'Archive'}</button><p class="small" style="margin:-4px 0 4px">${ar==='1'?'Move it back to your messages.':'Hides it from your view only. Others still see it.'}</p>${cd==='1'?`<button id="m-del" style="background:var(--red);border-color:var(--red);color:#fff">Delete</button><p class="small" style="margin:-4px 0 4px">${k==='msg'?'Removes the text for everyone. A "Message deleted" note stays.':'Removes the post for everyone.'}</p>`:''}<button id="m-cx">Cancel</button></div>`);
+  $('m-cx').onclick=close;
+  $('m-arch').onclick=()=>{m.arch=m.arch||[];if(ar==='1')m.arch=m.arch.filter(r=>r!==archKey());else m.arch.push(archKey());audit(ROLES[S.role].l,(ar==='1'?'unarchived':'archived')+' a message');close();toast(ar==='1'?'Moved back':'Archived');draw()};
+  if(cd==='1')$('m-del').onclick=()=>{dlg(`<h3 style="color:var(--red)">Delete for everyone?</h3><p>This can't be undone.</p><div class="row"><button id="d-cx">Go back</button><button id="d-go" style="background:var(--red);border-color:var(--red);color:#fff">Delete</button></div>`);$('d-cx').onclick=close;$('d-go').onclick=()=>{if(k==='msg')m.del=1;else S.chat.splice(+i,1);audit(ROLES[S.role].l,'deleted a message');close();toast('Deleted');draw()}};
+  return}
+ if(d.togglearch){S.showArch=!S.showArch;draw();return}
+ if(d.archthread){const t=S.inbox.find(x=>x.id===+d.archthread);t.m.forEach(m=>{m.arch=m.arch||[];if(!m.arch.includes(archKey()))m.arch.push(archKey())});audit(ROLES[S.role].l,'archived the '+t.fam+' conversation');toast('Conversation archived');draw();return}
  if(d.thread){S.thread=+d.thread;const t=S.inbox.find(x=>x.id===S.thread);t.unread=0;draw();return}
  if(d.kid){S.sel=+d.kid;S.act=S.opt=null;draw();return}
  if(d.act){S.act=d.act;S.opt=null;draw();return}

@@ -246,19 +246,46 @@ A.upload = () => { const b = $('up'); if (b) b.onclick = async () => { const st 
       await run(sb.from('photos').insert({ school_id:S.school, student_id:st, path, media_type: isVid ? 'video' : 'photo', caption:$('pc').value.trim() || null })); n++; $('upst').textContent = `Uploaded ${n} of ${files.length}`; }
     toast(`${n} file${n>1?'s':''} added`); $('pf').value = ''; } catch(e) { fail(e); } b.disabled = false; }; };
 
+/* shared: one message bubble with a "More" button (archive / delete) */
+const bubble = (m, opt) => { const del = !!m.deleted_at; const arch = opt.archived.has(m.id);
+  return `<div class="m ${m.mine?'me':''}" style="${arch?'opacity:.6':''}"><b>${esc(m.who||'')} · ${dt(m.at)} ${tm(m.at)}${arch?' · archived':''}</b>${del ? '<i class="small">Message deleted</i>' : esc(m.body)}${m.urgent&&!del?' <span class="tag t-red">Urgent</span>':''}
+  <button class="small" data-more="${opt.kind}|${m.id}|${arch?1:0}|${(!del && opt.canDel(m))?1:0}" aria-label="More options for this message" style="min-height:32px;padding:2px 10px;margin-top:6px;display:flex">⋯ More</button></div>`; };
+const archToggle = (n) => n ? `<button data-togglearch="1" class="small" style="min-height:36px">${S.showArchived ? 'Hide archived' : `Show archived (${n})`}</button>` : '';
+function moreMenu(kind, id, isArch, canDel) {
+  dlg(`<h3>Message options</h3><div style="display:grid;gap:10px;margin-top:12px">
+    <button class="pri" id="m-arch">${isArch ? 'Unarchive' : 'Archive'}</button>
+    <p class="small" style="margin:-4px 0 4px">${isArch ? 'Move it back to your messages.' : 'Hides it from your view only. Others still see it.'}</p>
+    ${canDel ? `<button class="danger" id="m-del">Delete</button><p class="small" style="margin:-4px 0 4px">${kind === 'msg' ? 'Removes the text for everyone. A "Message deleted" note stays.' : 'Removes the post for everyone.'}</p>` : ''}
+    <button id="m-cx">Cancel</button></div>`);
+  $('m-cx').onclick = closeDlg;
+  const table = kind === 'msg' ? 'message_archives' : 'post_archives', col = kind === 'msg' ? 'message_id' : 'post_id';
+  $('m-arch').onclick = async () => { try { if (isArch) await run(sb.from(table).delete().eq(col, id).eq('user_id', S.user.id)); else await run(sb.from(table).insert({ [col]: id })); closeDlg(); toast(isArch ? 'Moved back' : 'Archived'); draw(); } catch(e) { fail(e); } };
+  if (canDel) $('m-del').onclick = () => { dlg(`<h3 style="color:var(--red)">Delete for everyone?</h3><p>This can't be undone.</p><div class="row"><button id="d-cx">Go back</button><button class="danger" id="d-go">Delete</button></div>`);
+    $('d-cx').onclick = closeDlg;
+    $('d-go').onclick = async () => { try { if (kind === 'msg') await run(sb.rpc('delete_message', { p_id:id })); else await run(sb.from('class_posts').delete().eq('id', id)); closeDlg(); toast('Deleted'); draw(); } catch(e) { fail(e); } }; };
+}
+
 V.inbox = async () => {
   if (S.role === 'parent') { const k = kid(S.sel); if (!k) return noKid(); S.thread = k.id; }
-  const all = S.role === 'parent' ? [] : await run(sb.from('messages').select('student_id,created_at,urgent,sender_id').eq('school_id', S.school).order('created_at', { ascending:false }).limit(300));
-  const threads = [...new Map(all.map(m => [m.student_id, m])).values()];
-  if (S.role !== 'parent' && !S.thread && threads[0]) S.thread = threads[0].student_id;
+  const myArch = new Set((await run(sb.from('message_archives').select('message_id').eq('user_id', S.user.id))).map(a => a.message_id));
+  const all = S.role === 'parent' ? [] : await run(sb.from('messages').select('id,student_id,created_at,urgent,sender_id').eq('school_id', S.school).order('created_at', { ascending:false }).limit(500));
+  const live = all.filter(m => !myArch.has(m.id));
+  const threads = [...new Map((S.showArchived ? all : live).map(m => [m.student_id, m])).values()];
+  const archThreads = new Set(all.map(m => m.student_id)).size - new Set(live.map(m => m.student_id)).size;
+  if (S.role !== 'parent' && (!S.thread || !threads.some(t => t.student_id === S.thread)) && threads[0]) S.thread = threads[0].student_id;
   const msgs = S.thread ? await run(sb.from('messages').select('*').eq('student_id', S.thread).order('created_at')) : [];
+  const shown = S.showArchived ? msgs : msgs.filter(m => !myArch.has(m.id));
+  const archCount = msgs.filter(m => myArch.has(m.id)).length;
   const k = kid(S.thread);
-  const list = S.role === 'parent' ? '' : `<div><label for="newth">Start a conversation about</label><select id="newth"><option value="">Choose a child</option>${S.students.map(s => `<option value="${s.id}">${esc(sName(s))}</option>`).join('')}</select><div style="margin-top:10px;display:grid;gap:6px">${threads.map(t => `<button data-thread="${t.student_id}" style="justify-content:space-between;${t.student_id===S.thread?'border-color:var(--g)':''}"><span>${esc(sName(kid(t.student_id)))}</span>${t.urgent ? '<span class="tag t-red">Urgent</span>' : `<span class="small">${dt(t.created_at)}</span>`}</button>`).join('') || '<p class="small">No messages yet.</p>'}</div></div>`;
-  const thread = k ? `<div class="card"><h3>About ${esc(sName(k))}</h3><div class="msgs" id="msgs">${msgs.map(m => `<div class="m ${m.sender_id===S.user.id?'me':''}"><b>${esc(m.sender_name||'')} · ${dt(m.created_at)} ${tm(m.created_at)}</b>${esc(m.body)}${m.urgent?' <span class="tag t-red">Urgent</span>':''}</div>`).join('') || '<p class="small">No messages yet. Say hello!</p>'}</div>
+  const canDel = m => m.sender_id === S.user.id || S.role === 'principal';
+  const list = S.role === 'parent' ? '' : `<div><label for="newth">Start a conversation about</label><select id="newth"><option value="">Choose a child</option>${S.students.map(s => `<option value="${s.id}">${esc(sName(s))}</option>`).join('')}</select><div style="margin-top:10px;display:grid;gap:6px">${threads.map(t => `<button data-thread="${t.student_id}" style="justify-content:space-between;${t.student_id===S.thread?'border-color:var(--g)':''}"><span>${esc(sName(kid(t.student_id)))}</span>${t.urgent ? '<span class="tag t-red">Urgent</span>' : `<span class="small">${dt(t.created_at)}</span>`}</button>`).join('') || '<p class="small">No messages.</p>'}</div>${archThreads ? `<p class="small">${archThreads} archived conversation${archThreads>1?'s':''}</p>` : ''}</div>`;
+  const thread = k ? `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><h3 style="margin:0">About ${esc(sName(k))}</h3><div style="display:flex;gap:6px;flex-wrap:wrap">${archToggle(archCount)}${shown.some(m => !myArch.has(m.id)) ? `<button class="small" data-archthread="${k.id}" style="min-height:36px">Archive conversation</button>` : ''}</div></div>
+    <div class="msgs" id="msgs">${shown.map(m => bubble({ id:m.id, mine:m.sender_id===S.user.id, who:m.sender_name, at:m.created_at, body:m.body, urgent:m.urgent, deleted_at:m.deleted_at, sender_id:m.sender_id }, { kind:'msg', archived:myArch, canDel })).join('') || `<p class="small">${archCount ? 'Everything here is archived.' : 'No messages yet. Say hello!'}</p>`}</div>
     <form class="row" id="mf"><input id="mb" aria-label="Write a message" placeholder="Write a message" required><button class="pri">Send</button></form>
     <label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="urg" style="width:auto"> Urgent</label>
     <p class="small">Private: only this child's family, their teachers and the principal can see this.</p></div>` : empty('Choose a child to start a conversation.');
   return `<h2>${S.role === 'parent' ? 'Messages' : 'Inbox'}</h2><p class="sub">${S.role === 'parent' ? `Your private line to ${esc(k?.first_name || 'your child')}'s teachers.` : 'One private thread per child and family.'}</p>${kidPicker()}
+  ${S.role !== 'parent' && archThreads ? `<div style="margin-bottom:10px">${archToggle(archThreads)}</div>` : ''}
   <div class="grid" style="grid-template-columns:${S.role==='parent'?'minmax(0,1fr)':'minmax(0,260px) minmax(0,1fr)'}">${list}${thread}</div>`;
 };
 A.inbox = () => { const m = $('msgs'); if (m) m.scrollTop = m.scrollHeight;
@@ -269,10 +296,14 @@ A.inbox = () => { const m = $('msgs'); if (m) m.scrollTop = m.scrollHeight;
 V.chat = async () => {
   if (!S.classId) return empty('No class yet.');
   const posts = await run(sb.from('class_posts').select('*').eq('class_id', S.classId).order('created_at').limit(200));
+  const myArch = new Set((await run(sb.from('post_archives').select('post_id').eq('user_id', S.user.id))).map(a => a.post_id));
+  const shown = S.showArchived ? posts : posts.filter(p => !myArch.has(p.id));
+  const archCount = posts.filter(p => myArch.has(p.id)).length;
   const staff = S.role !== 'parent';
+  const canDel = m => staff || m.sender_id === S.user.id;
   return `<h2>Class chat</h2><p class="sub">${esc(S.classes.find(c=>c.id===S.classId)?.name || '')} · families and staff · moderated</p>
   ${staff && S.classes.length > 1 ? `<div class="seg">${S.classes.map(c => `<button data-cls="${c.id}" aria-pressed="${S.classId===c.id}">${esc(c.name)}</button>`).join('')}</div>` : ''}
-  <div class="card"><div class="msgs" id="msgs">${posts.map(p => `<div class="m ${p.author_id===S.user.id?'me':''}"><b>${esc(p.author_name||'')} · ${dt(p.created_at)}</b>${esc(p.body)}${staff || p.author_id===S.user.id ? ` <button class="small" data-delpost="${p.id}" style="min-height:28px;padding:2px 8px;margin-left:6px">Remove</button>` : ''}</div>`).join('') || '<p class="small">No posts yet.</p>'}</div>
+  <div class="card">${archCount ? `<div style="margin-bottom:8px">${archToggle(archCount)}</div>` : ''}<div class="msgs" id="msgs">${shown.map(p => bubble({ id:p.id, mine:p.author_id===S.user.id, who:p.author_name, at:p.created_at, body:p.body, sender_id:p.author_id }, { kind:'post', archived:myArch, canDel })).join('') || `<p class="small">${archCount ? 'Everything here is archived.' : 'No posts yet.'}</p>`}</div>
   <form class="row" id="pfm"><input id="pb" aria-label="Post to the class" placeholder="Post to the class" required><button class="pri">Post</button></form>
   <p class="small">Please keep health, behaviour and private matters to Messages.</p></div>`;
 };
@@ -544,7 +575,7 @@ V.waivers = async () => {
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   try {
-    if (d.tab) { S.tab = d.tab; S.sel = S.role === 'parent' ? S.sel : null; S.act = S.opt = null; drawTabs(); draw(); window.scrollTo(0,0); return; }
+    if (d.tab) { S.showArchived = false; S.tab = d.tab; S.sel = S.role === 'parent' ? S.sel : null; S.act = S.opt = null; drawTabs(); draw(); window.scrollTo(0,0); return; }
     if (d.kidsel) { S.sel = d.kidsel; S.classId = kid(d.kidsel)?.class_id || S.classId; draw(); return; }
     if (d.kid) { S.sel = d.kid; S.act = S.opt = null; draw(); return; }
     if (d.act) { S.act = d.act; S.opt = null; draw(); return; }
@@ -559,6 +590,9 @@ document.addEventListener('click', async e => {
     if (d.edithealth) return healthForm(d.edithealth);
     if (b.id === 'addsc') return staffForm();
     if (d.editsc) { const x = await run(sb.from('staff_contacts').select('*').eq('id', d.editsc).single()); return staffForm(x); }
+    if (d.more) { const [k, id, a, c] = d.more.split('|'); return moreMenu(k, id, a === '1', c === '1'); }
+    if (d.togglearch) { S.showArchived = !S.showArchived; return draw(); }
+    if (d.archthread) { const ms = await run(sb.from('messages').select('id').eq('student_id', d.archthread)); const have = new Set((await run(sb.from('message_archives').select('message_id').eq('user_id', S.user.id))).map(a => a.message_id)); const rows = ms.filter(m => !have.has(m.id)).map(m => ({ message_id:m.id })); if (rows.length) await run(sb.from('message_archives').insert(rows)); S.thread = null; toast('Conversation archived'); return draw(); }
     if (d.delpost) { await run(sb.from('class_posts').delete().eq('id', d.delpost)); return draw(); }
     if (d.delmeal) { await run(sb.from('meals').delete().eq('id', d.delmeal)); return draw(); }
     if (d.delnews) { await run(sb.from('news').delete().eq('id', d.delnews)); return draw(); }
