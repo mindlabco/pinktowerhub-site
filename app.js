@@ -69,9 +69,9 @@ function authView() {
     <div class="row"><button class="pri" style="flex:1">Email me a sign-in link</button></div></form>
     <form id="f2" hidden><p><b>Check your email</b> and tap the sign-in link. You can close this page.</p><p class="small">If your email shows a code instead, enter it here.</p><label for="code">Code from your email</label><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required>
     <div class="row"><button type="button" id="back">Back</button><button class="pri" style="flex:1">Sign in</button></div></form>
-  </div><p class="small" style="text-align:center"><a href="index.html">About Pink Tower Hub</a></p></div>`;
+  </div><p class="small" style="text-align:center"><a href="/">About Pink Tower Hub</a></p></div>`;
   $('f1').onsubmit = async e => { e.preventDefault(); const email = $('em').value.trim();
-    try { await run(sb.auth.signInWithOtp({ email, options:{ shouldCreateUser:true, emailRedirectTo: location.origin + location.pathname.replace(/[^/]*$/, '') + 'app.html' } })); $('f1').hidden = true; $('f2').hidden = false; $('code').focus(); toast('Sign-in link sent. Check your email.'); } catch(err) { fail(err); } };
+    try { await run(sb.auth.signInWithOtp({ email, options:{ shouldCreateUser:true, emailRedirectTo: location.origin + '/app' } })); $('f1').hidden = true; $('f2').hidden = false; $('code').focus(); toast('Sign-in link sent. Check your email.'); } catch(err) { fail(err); } };
   $('back').onclick = () => { $('f2').hidden = true; $('f1').hidden = false; };
   $('f2').onsubmit = async e => { e.preventDefault();
     try { await run(sb.auth.verifyOtp({ email:$('em').value.trim(), token:$('code').value.trim(), type:'email' })); } catch(err) { fail(err); } };
