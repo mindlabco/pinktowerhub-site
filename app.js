@@ -202,15 +202,24 @@ V.class = async () => {
 };
 A.class = () => { const b = $('savelog'); if (b) b.onclick = async () => { try { await run(sb.from('daily_logs').insert({ school_id:S.school, student_id:S.sel, kind:S.act, choice:S.opt, detail:$('logdetail').value.trim() || null })); toast(`Saved. ${kid(S.sel).first_name}'s family can see it now.`); S.sel = S.act = S.opt = null; draw(); } catch(e) { fail(e); } }; };
 
+
+const rangeLabel=(r,ref=new Date())=>{const d=new Date(ref);d.setHours(12,0,0,0);const L='en-CA';
+ if(r==='day')return d.toLocaleDateString(L,{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+ if(r==='week'){const m=new Date(d);m.setDate(d.getDate()-((d.getDay()+6)%7));const f=new Date(m);f.setDate(m.getDate()+4);
+  const sameM=m.getMonth()===f.getMonth();return 'Week of '+m.toLocaleDateString(L,{month:'long',day:'numeric'})+' to '+(sameM?f.getDate():f.toLocaleDateString(L,{month:'long',day:'numeric'}))+', '+f.getFullYear();}
+ if(r==='month')return d.toLocaleDateString(L,{month:'long',year:'numeric'});
+ const y=d.getMonth()>=8?d.getFullYear():d.getFullYear()-1;return 'School year '+y+'–'+String(y+1).slice(2)+' (September to June)';};
+const dateBar=t=>`<div style="display:flex;gap:10px;align-items:center;background:var(--mist);border:1px solid var(--g);border-radius:14px;padding:12px 14px;margin:0 0 12px"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="color:var(--g);flex:none"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><div><div style="font-size:13px;opacity:.75">Showing</div><b style="font-size:18px">${t}</b></div></div>`;
+
 V.photos = async () => {
   const k = kid(S.sel); if (!k) return noKid();
-  const from = new Date(); if (S.range==='day') from.setHours(0,0,0,0); else if (S.range==='week') from.setDate(from.getDate()-7); else if (S.range==='month') from.setMonth(from.getMonth()-1); else from.setFullYear(from.getFullYear()-1);
-  const rows = await run(sb.from('photos').select('*').eq('student_id', k.id).gte('taken_on', from.toISOString().slice(0,10)).order('taken_on', { ascending:false }));
+  const from = new Date(); from.setHours(12,0,0,0); if (S.range==='week') from.setDate(from.getDate()-((from.getDay()+6)%7)); else if (S.range==='month') from.setDate(1); else if (S.range==='year') { const y = from.getMonth() >= 8 ? from.getFullYear() : from.getFullYear()-1; from.setFullYear(y, 8, 1); }
+  const rows = await run(sb.from('photos').select('*').eq('student_id', k.id).gte('taken_on', `${from.getFullYear()}-${String(from.getMonth()+1).padStart(2,'0')}-${String(from.getDate()).padStart(2,'0')}`).order('taken_on', { ascending:false }));
   S.photoRows = rows;
   let urls = [];
   if (rows.length) { const r = await run(sb.storage.from('photos').createSignedUrls(rows.map(p => p.path), 3600)); urls = r.map(x => x.signedUrl); }
   return `${kidPicker()}<h2>Photos and videos</h2><p class="sub">Only photos and videos of ${esc(k.first_name)}. Back up a whole day, week, month or year in one tap.</p>
-  <div class="seg">${['day','week','month','year'].map(r => `<button data-range="${r}" aria-pressed="${S.range===r}">${r[0].toUpperCase()+r.slice(1)}</button>`).join('')}</div>
+  <div class="seg">${['day','week','month','year'].map(r => `<button data-range="${r}" aria-pressed="${S.range===r}">${r[0].toUpperCase()+r.slice(1)}</button>`).join('')}</div>${dateBar(rangeLabel(S.range))}
   ${rows.length ? `<div class="photos">${rows.map((p,i) => `<figure style="margin:0">${p.media_type === 'video' ? `<video src="${esc(urls[i])}" controls preload="metadata" playsinline style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:#000"></video>` : `<img src="${esc(urls[i])}" alt="${esc(p.caption || 'Photo from ' + dt(p.taken_on))}" loading="lazy">`}<figcaption class="small">${dt(p.taken_on)}${p.caption ? ' · ' + esc(p.caption) : ''}</figcaption></figure>`).join('')}</div><div class="row"><button class="pri" id="backup">Back up ${rows.length} file${rows.length>1?'s':''}</button></div>` : empty('No photos or videos in this period yet.')}`;
 };
 A.photos = () => { const b = $('backup'); if (b) b.onclick = async () => { b.disabled = true; b.textContent = 'Preparing…';

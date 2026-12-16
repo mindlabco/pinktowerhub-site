@@ -6,7 +6,7 @@
 <title>Pink Tower Hub demo</title>
 <meta name="claude:search" content="A clickable demo of a school platform for a Montessori school from Casa to Grade 8. Switch between parent, teacher, principal, office and IT views to log daily activities, check allergies, send alerts, message families, write report cards and give awards. Clean white app screens with big buttons and green accents, like a school parent app or student information system.">
 <link rel="icon" href="brand/favicon.svg" type="image/svg+xml">
-<script>if(/\.html$/.test(location.pathname))history.replaceState(null,'',location.pathname.replace(/\.html$/,''))</script>
+<script>try{if(/\.html$/.test(location.pathname))history.replaceState(null,'',location.pathname.replace(/\.html$/,''))}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -188,12 +188,21 @@ V.today=()=>{const k=K(S.child),l=S.log.filter(x=>x.k===k.id);return `
  </div>
  <div class="card"><h3>Timeline</h3><ul class="tl">${l.map(x=>`<li><span class="small">${x.t}</span><span class="ic">${ic(x.a)}</span><span>${esc(x.d)}</span></li>`).join('')||'<li>No entries yet.</li>'}</ul></div>`};
 
+
+const rangeLabel=(r,ref=new Date())=>{const d=new Date(ref);d.setHours(12,0,0,0);const L='en-CA';
+ if(r==='day')return d.toLocaleDateString(L,{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+ if(r==='week'){const m=new Date(d);m.setDate(d.getDate()-((d.getDay()+6)%7));const f=new Date(m);f.setDate(m.getDate()+4);
+  const sameM=m.getMonth()===f.getMonth();return 'Week of '+m.toLocaleDateString(L,{month:'long',day:'numeric'})+' to '+(sameM?f.getDate():f.toLocaleDateString(L,{month:'long',day:'numeric'}))+', '+f.getFullYear();}
+ if(r==='month')return d.toLocaleDateString(L,{month:'long',year:'numeric'});
+ const y=d.getMonth()>=8?d.getFullYear():d.getFullYear()-1;return 'School year '+y+'–'+String(y+1).slice(2)+' (September to June)';};
+const dateBar=t=>`<div style="display:flex;gap:10px;align-items:center;background:var(--mist);border:1px solid var(--g);border-radius:14px;padding:12px 14px;margin:0 0 12px"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="color:var(--g);flex:none"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><div><div style="font-size:13px;opacity:.75">Showing</div><b style="font-size:18px">${t}</b></div></div>`;
+
 V.photos=()=>{const sets={Day:['Pink tower','Garden beans','Story circle','Snack table'],Week:['Mon: painting','Tue: bead chains','Wed: garden','Thu: music','Fri: pyjama day','Pink tower','Story circle','Snack table'],Month:['Dec week 1','Dec week 2','Dec week 3','Winter concert','Field trip','Baking day'],Year:['September','October','November','December']};const s=sets[S.range];return `
  <h2>Photos</h2><p class="sub">Only photos of Maya. Back up a whole day, week, month or year in one tap.</p>
- <div class="seg" role="group" aria-label="Range">${Object.keys(sets).map(r=>`<button data-range="${r}" aria-pressed="${S.range===r}">${r}</button>`).join('')}</div>
+ <div class="seg" role="group" aria-label="Range">${Object.keys(sets).map(r=>`<button data-range="${r}" aria-pressed="${S.range===r}">${r}</button>`).join('')}</div>${dateBar(rangeLabel(S.range.toLowerCase()))}
  <div class="photos">${s.map((x,i)=>`<div class="ph" style="background:${COL[(i+2)%8]}">${ic('photo').replace('<svg','<svg width="22" height="22"')}<span>${esc(x)}</span></div>`).join('')}</div>
  <div class="row"><button class="pri" data-backup>Back up this ${S.range.toLowerCase()} (${s.length*(S.range==='Year'?60:S.range==='Month'?12:1)} photos)</button></div>
- <p class="small">Real version: one zip file from the school's SharePoint, stored in Canada.</p>`};
+ <p class="small">Real version: one zip file, stored in Canada.</p>`};
 
 function threadView(t,me){return `<div class="card"><h3>${esc(t.fam)} · re: ${esc(K(t.k).n)}</h3><div class="msgs">${t.m.map(m=>`<div class="m ${(me==='parent'?m.me:!m.me&&m.f.startsWith('Ms.'))?'me':''}"><b>${esc(m.f)} · ${esc(m.t)}</b>${esc(m.x)}</div>`).join('')}</div>
  <form class="row" data-send="${t.id}"><input id="msg${t.id}" aria-label="Write a message" placeholder="Write a message"><button class="pri">Send</button></form><p class="small">Private: only this family, the class teachers and the principal can see this.</p></div>`}
