@@ -52,8 +52,8 @@ const fyNow = () => { const d = new Date(); const y = d.getMonth() >= 8 ? d.getF
 const TABS = {
   parent: [['today','Today','sun'],['photos','Photos & video','photo'],['inbox','Messages','mail'],['chat','Class chat','chat'],['learning','Learning','book'],['health','Health','heart'],['meals','Meals','food'],['news','News','news']],
   teacher: [['class','My class','class'],['inbox','Inbox','mail'],['chat','Class chat','chat'],['upload','Photos & video','photo'],['reports','Report cards','file'],['awards','Awards','award'],['curric','Curriculum','book'],['news','News','news'],['mycontact','My contact','phone']],
-  principal: [['overview','Today','chart'],['class','Daily log','class'],['students','Students','users'],['people','People','mail'],['alerts','Alerts','bell'],['reports','Report cards','file'],['inbox','Inbox','mail'],['chat','Class chat','chat'],['meals','Meals','food'],['news','News','news'],['budget','Budget','money'],['staff','Staff contacts','phone'],['awards','Awards','award'],['curric','Curriculum','book'],['billing','Billing','card'],['audit','Audit log','shield']],
-  office: [['students','Students','users'],['people','People','mail'],['healthreq','Health changes','heart'],['meals','Meals','food'],['alerts','Alerts','bell'],['news','News','news'],['budget','Budget','money'],['staff','Staff contacts','phone']],
+  principal: [['overview','Today','chart'],['class','Daily log','class'],['students','Students','users'],['import','Import','file'],['people','People','mail'],['alerts','Alerts','bell'],['reports','Report cards','file'],['inbox','Inbox','mail'],['chat','Class chat','chat'],['meals','Meals','food'],['news','News','news'],['budget','Budget','money'],['staff','Staff contacts','phone'],['awards','Awards','award'],['curric','Curriculum','book'],['billing','Billing','card'],['audit','Audit log','shield']],
+  office: [['students','Students','users'],['import','Import','file'],['people','People','mail'],['healthreq','Health changes','heart'],['meals','Meals','food'],['alerts','Alerts','bell'],['news','News','news'],['budget','Budget','money'],['staff','Staff contacts','phone']],
   it: [['audit','Audit log','shield'],['access','Access','users']],
   mindlab: [['schools','Schools','school'],['waivers','Fee waivers','card']]
 };
@@ -419,23 +419,122 @@ V.overview = async () => {
 };
 
 V.students = async () => {
+  const q = (S.stq || '').toLowerCase();
+  const list = S.students.filter(s => !q || sName(s).toLowerCase().includes(q) || (s.student_number||'').toLowerCase().includes(q));
   return `<h2>Students</h2><p class="sub">The one record every screen reads from. Health details are visible to staff and the child's own family only.</p>
-  <div class="row" style="margin-bottom:12px"><button class="pri" id="addst">Add a student</button><button id="addcls">Add a class</button></div>
-  ${S.students.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Child</th><th>Class</th><th>Allergies and needs</th><th>Photo consent</th><th></th></tr></thead><tbody>${S.students.map(s => `<tr><td data-l="Child"><b>${esc(sName(s))}</b></td><td data-l="Class">${esc(S.classes.find(c=>c.id===s.class_id)?.name||'—')}</td><td data-l="Needs">${tags(s) || 'None'}</td><td data-l="Photos">${s.photo_consent?'Yes':'<span class="tag t-amb">No</span>'}</td><td><button data-edithealth="${s.id}">Health</button> <button data-editst="${s.id}">Edit</button></td></tr>`).join('')}</tbody></table></div>` : empty('No students yet. Add your first student.')}
+  <div class="row" style="margin-bottom:12px"><button class="pri" id="addst">Add a student</button><button data-tab="import">Import from spreadsheet</button><button id="addcls">Add a class</button></div>
+  <input id="stq" placeholder="Search by name or student number" aria-label="Search students" value="${esc(S.stq||'')}" style="margin-bottom:10px">
+  ${list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Student no.</th><th>Child</th><th>Class</th><th>Allergies and needs</th><th>Photo consent</th><th></th></tr></thead><tbody>${list.map(s => `<tr><td data-l="Student no."><b>${esc(s.student_number||'—')}</b></td><td data-l="Child">${esc(sName(s))}</td><td data-l="Class">${esc(S.classes.find(c=>c.id===s.class_id)?.name||'—')}</td><td data-l="Needs">${tags(s) || 'None'}</td><td data-l="Photos">${s.photo_consent?'Yes':'<span class="tag t-amb">No</span>'}</td><td><button data-edithealth="${s.id}">Health</button> <button data-editst="${s.id}">Edit</button></td></tr>`).join('')}</tbody></table></div>` : empty(S.students.length ? 'No match.' : 'No students yet. Add one, or import your list from a spreadsheet.')}
   <p class="small">Classes: ${S.classes.map(c => esc(`${c.name} (${c.level})`)).join(', ') || 'none'}</p>`;
 };
-function studentForm(s = {}) {
+A.students = () => { const i = $('stq'); if (i) i.oninput = () => { S.stq = i.value; clearTimeout(i.t); i.t = setTimeout(async () => { await draw(); const j = $('stq'); j.focus(); j.setSelectionRange(j.value.length, j.value.length); }, 250); }; };
+async function studentForm(s = {}) {
+  const admin = ['principal','office'].includes(S.role);
+  let ids = {}; if (s.id && admin) { const r = await run(sb.from('student_identifiers').select('*').eq('student_id', s.id)); ids = r[0] || {}; }
   dlg(`<h3>${s.id ? 'Edit student' : 'Add a student'}</h3><form id="sf"><div class="row"><div><label for="fn">First name</label><input id="fn" required value="${esc(s.first_name||'')}"></div><div><label for="ln">Last name</label><input id="ln" required value="${esc(s.last_name||'')}"></div></div>
   <label for="pn">Preferred name</label><input id="pn" value="${esc(s.preferred_name||'')}">
+  <label for="sno">Student number</label><input id="sno" value="${esc(s.student_number||'')}" placeholder="Leave blank to create one automatically">
   <div class="row"><div><label for="bd">Birth date</label><input id="bd" type="date" value="${esc(s.birth_date||'')}"></div><div><label for="gr">Grade</label><select id="gr">${['Casa (under 4)','JK','SK','1','2','3','4','5','6','7','8'].map(g => `<option ${s.grade===g?'selected':''}>${g}</option>`).join('')}</select></div></div>
   <label for="cl2">Class</label><select id="cl2">${S.classes.map(c => `<option value="${c.id}" ${s.class_id===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
   <label style="display:flex;gap:8px;align-items:center"><input id="pc2" type="checkbox" style="width:auto" ${s.photo_consent?'checked':''}> Family gave photo consent</label>
+  ${admin ? `<label for="oen">Ontario Education Number (OEN)</label><input id="oen" inputmode="numeric" maxlength="11" value="${esc(ids.oen||'')}" placeholder="9 digits, optional"><p class="small" style="margin:4px 0 0">Only the principal and office can see this.</p>` : ''}
   <div class="row"><button type="button" id="cx">Cancel</button>${s.id?'<button type="button" class="danger" id="arch">Archive</button>':''}<button class="pri">Save</button></div></form>`);
   $('cx').onclick = closeDlg;
   if ($('arch')) $('arch').onclick = async () => { try { await run(sb.from('students').update({ active:false }).eq('id', s.id)); closeDlg(); await reloadStudents(); toast('Archived'); } catch(e) { fail(e); } };
-  $('sf').onsubmit = async e => { e.preventDefault(); const row = { school_id:S.school, first_name:$('fn').value.trim(), last_name:$('ln').value.trim(), preferred_name:$('pn').value.trim()||null, birth_date:$('bd').value||null, grade:$('gr').value, class_id:$('cl2').value||null, photo_consent:$('pc2').checked };
-    try { if (s.id) await run(sb.from('students').update(row).eq('id', s.id)); else await run(sb.from('students').insert(row)); closeDlg(); await reloadStudents(); toast('Saved'); } catch(err) { fail(err); } };
+  $('sf').onsubmit = async e => { e.preventDefault();
+    const oen = admin ? $('oen').value.replace(/\D/g, '') : '';
+    if (oen && oen.length !== 9) return toast('The OEN must be 9 digits, or leave it blank');
+    const row = { school_id:S.school, student_number:$('sno').value.trim() || null, first_name:$('fn').value.trim(), last_name:$('ln').value.trim(), preferred_name:$('pn').value.trim()||null, birth_date:$('bd').value||null, grade:$('gr').value, class_id:$('cl2').value||null, photo_consent:$('pc2').checked };
+    if (s.id && !row.student_number) delete row.student_number;
+    try { let id = s.id;
+      if (id) await run(sb.from('students').update(row).eq('id', id)); else id = (await run(sb.from('students').insert(row).select('id').single())).id;
+      if (admin && (oen || ids.oen)) await run(sb.from('student_identifiers').upsert({ student_id:id, school_id:S.school, oen:oen || null, updated_at:new Date().toISOString() }));
+      closeDlg(); await reloadStudents(); toast('Saved'); } catch(err) { fail(/students_school_number/.test(err?.message||'') ? { message:'That student number is already used at this school' } : err); } };
 }
+
+/* ---------- Spreadsheet import ---------- */
+const IMPORT_COLS = ['student_number','first_name','last_name','preferred_name','birth_date','grade','class','photo_consent','oen',
+  'guardian1_name','guardian1_email','guardian1_phone','guardian1_relationship','guardian1_can_pickup','guardian1_gets_messages',
+  'guardian2_name','guardian2_email','guardian2_phone','guardian2_relationship','guardian2_can_pickup','guardian2_gets_messages',
+  'allergies','allergy_severity','epipen','diet','medical_conditions','family_doctor','clinic','clinic_phone','emergency_contacts'];
+const IMPORT_EXAMPLE = ['','Maya','Chen','','2022-03-04','JK','Casa 1','yes','','Wei Chen','wei.chen@example.com','519-555-0101','Mother','yes','yes','Lin Chen','lin.chen@example.com','519-555-0102','Father','yes','yes','Peanut','Severe (anaphylaxis)','yes','','','Dr. Anita Rao','Riverside Family Health','519-555-0142','Mei Zhang (grandmother) 519-555-0103'];
+const ALIASES = { 'student id':'student_number', 'student no':'student_number', 'student #':'student_number', 'first':'first_name', 'last':'last_name', 'dob':'birth_date', 'date of birth':'birth_date', 'birthdate':'birth_date', 'homeroom':'class', 'classroom':'class', 'ontario education number':'oen' };
+const normKey = k => { const x = String(k||'').trim().toLowerCase(); return ALIASES[x] || x.replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,''); };
+function parseCSV(text) {
+  const rows = []; let row = [], f = '', q = false;
+  text = text.replace(/^\uFEFF/, '');
+  for (let i = 0; i < text.length; i++) { const c = text[i];
+    if (q) { if (c === '"') { if (text[i+1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true; else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i+1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+    else f += c; }
+  if (f !== '' || row.length) { row.push(f); rows.push(row); }
+  return rows.filter(r => r.some(v => String(v).trim() !== ''));
+}
+const toObjects = rows => { const head = rows[0].map(normKey); return rows.slice(1).map(r => Object.fromEntries(head.map((h,i) => [h, String(r[i] ?? '').trim()]))); };
+const excelDate = v => { if (/^\d{5}$/.test(v)) { const d = new Date(Date.UTC(1899, 11, 30) + Number(v) * 864e5); return d.toISOString().slice(0,10); } const m = String(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return m ? `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}` : v; };
+function checkRow(r) { const p = [];
+  if (!r.first_name || !r.last_name) p.push('First and last name are required');
+  if (r.birth_date && !/^\d{4}-\d{2}-\d{2}$/.test(r.birth_date)) p.push('Birth date must look like 2022-03-04');
+  const oen = (r.oen||'').replace(/\D/g,''); if (oen && oen.length !== 9) p.push('OEN must be 9 digits');
+  [1,2,3].forEach(g => { const e = r[`guardian${g}_email`]; if (e && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) p.push(`Guardian ${g} email looks wrong`); });
+  return p; }
+async function loadXLSX() { if (window.XLSX) return; await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload = ok; sc.onerror = () => no(new Error('Could not open Excel files right now. Save it as CSV and try again.')); document.head.appendChild(sc); }); }
+
+V.import = async () => {
+  const st = S.imp || {};
+  const nums = new Set(S.students.map(s => s.student_number));
+  let body = '';
+  if (st.result) { const r = st.result;
+    body = `<div class="card" style="border-color:var(--g)"><h3>Import finished</h3><div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><div class="big">${r.created}</div><div class="small">new students</div></div><div><div class="big">${r.updated}</div><div class="small">updated</div></div><div><div class="big">${r.invited}</div><div class="small">guardian invites</div></div><div><div class="big" style="color:${r.errors.length?'var(--red)':'inherit'}">${r.errors.length}</div><div class="small">rows skipped</div></div></div>
+    ${r.errors.length ? `<h3 style="margin-top:14px">Rows to fix</h3><ul>${r.errors.map(e => `<li>Row ${e.row + 1}: ${esc(e.error)}</li>`).join('')}</ul><p class="small">Row numbers match your spreadsheet. Fix them and import the same file again. Rows already imported will just be updated.</p>` : ''}
+    <p class="small">Guardians can now sign in with their email to see their child.</p><div class="row"><button class="pri" data-tab="students">See students</button><button id="impagain">Import another file</button></div></div>`;
+  } else if (st.rows) {
+    const bad = st.rows.map((r,i) => ({ i, p:checkRow(r) })).filter(x => x.p.length);
+    const upd = st.rows.filter(r => r.student_number && nums.has(r.student_number)).length;
+    const good = st.rows.length - bad.length, guardians = st.rows.reduce((n,r) => n + [1,2,3].filter(g => r[`guardian${g}_email`]).length, 0);
+    body = `<div class="card"><h3>Step 3: Check, then import</h3><p><b>${esc(st.name)}</b> · ${st.rows.length} rows</p>
+    <div class="grid" style="margin:10px 0;grid-template-columns:repeat(2,minmax(0,1fr))"><div><div class="big">${good - upd}</div><div class="small">new students</div></div><div><div class="big">${upd}</div><div class="small">will be updated</div></div><div><div class="big">${guardians}</div><div class="small">guardian emails</div></div><div><div class="big" style="color:${bad.length?'var(--red)':'inherit'}">${bad.length}</div><div class="small">rows need fixing</div></div></div>
+    ${bad.length ? `<details open><summary><b>Rows that will be skipped</b></summary><ul>${bad.slice(0,50).map(x => `<li>Row ${x.i + 2}: ${esc(x.p.join('; '))}</li>`).join('')}</ul></details>` : '<p><span class="tag t-g">Every row looks good</span></p>'}
+    ${st.unknown?.length ? `<p class="small">Ignored columns: ${esc(st.unknown.join(', '))}</p>` : ''}
+    <div class="scroll"><table><thead><tr><th>Row</th><th>Student no.</th><th>Name</th><th>Class</th><th>Guardian 1</th><th>Allergies</th></tr></thead><tbody>${st.rows.slice(0,15).map((r,i) => `<tr><td>${i+2}</td><td>${esc(r.student_number || 'new')}</td><td>${esc(r.first_name)} ${esc(r.last_name)}</td><td>${esc(r.class||'')}</td><td>${esc(r.guardian1_email||'')}</td><td>${esc(r.allergies||'')}</td></tr>`).join('')}</tbody></table></div>
+    ${st.rows.length > 15 ? `<p class="small">Showing the first 15 of ${st.rows.length}.</p>` : ''}
+    <div class="row"><button id="impcancel">Choose a different file</button><button class="pri" id="impgo" ${good ? '' : 'disabled'}>Import ${good} row${good===1?'':'s'}</button></div>
+    <p class="small">Nothing is saved until you press Import. Families get an invite to sign in, not an email from you.</p></div>`;
+  } else {
+    body = `<div class="card"><h3>Step 1: Get the template</h3><p>One row per child. Only first and last name are required. Leave the student number blank and we'll create one.</p><button id="tpl">Download template (CSV)</button>
+    <h3 style="margin-top:18px">Step 2: Upload your file</h3><p class="small">CSV or Excel (.xlsx). Dates like 2022-03-04. Yes/no columns accept yes, no, y, n. Several allergies: separate with semicolons.</p>
+    <label for="impf" class="btn pri" style="display:inline-flex">Choose file</label><input id="impf" type="file" accept=".csv,.xlsx,.xls,text/csv" style="position:absolute;left:-9999px"></div>`;
+  }
+  return `<h2>Import students</h2><p class="sub">Bring in your current students, guardians and health details in one go. Importing the same file again updates students by their student number, with no duplicates.</p>${body}`;
+};
+A.import = () => {
+  const t = $('tpl'); if (t) t.onclick = () => { const q = v => /[",\n]/.test(v) ? `"${String(v).replace(/"/g,'""')}"` : v;
+    const csv = [IMPORT_COLS.join(','), IMPORT_EXAMPLE.map(q).join(',')].join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type:'text/csv' })); a.download = 'Pink-Tower-Hub-student-import-template.csv'; a.click(); };
+  const f = $('impf'); if (f) f.onchange = async () => { const file = f.files[0]; if (!file) return;
+    try { let rows;
+      if (/\.xlsx?$/i.test(file.name)) { await loadXLSX(); const wb = XLSX.read(await file.arrayBuffer(), { type:'array' }); rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header:1, raw:false, defval:'' }); }
+      else rows = parseCSV(await file.text());
+      if (rows.length < 2) return toast('That file has no rows under the headings');
+      const objs = toObjects(rows).map(r => ({ ...r, birth_date: r.birth_date ? excelDate(r.birth_date) : '' }));
+      const unknown = [...new Set(rows[0].map(normKey))].filter(k => k && !IMPORT_COLS.includes(k) && k !== 'guardian3_name' && !/^guardian3_/.test(k) && k !== 'previous_school_id');
+      if (!objs.some(r => r.first_name || r.last_name)) return toast('No first_name / last_name columns found. Please start from the template.');
+      S.imp = { name:file.name, rows:objs, unknown }; draw();
+    } catch(e) { fail(e); } };
+  const c = $('impcancel'); if (c) c.onclick = () => { S.imp = null; draw(); };
+  const again = $('impagain'); if (again) again.onclick = () => { S.imp = null; draw(); };
+  const go = $('impgo'); if (go) go.onclick = async () => { go.disabled = true; go.textContent = 'Importing…';
+    const rows = S.imp.rows.map(r => { const o = {}; Object.entries(r).forEach(([k,v]) => { if (v !== '') o[k] = v; }); return o; });
+    try { let result = { created:0, updated:0, invited:0, errors:[] };
+      for (let i = 0; i < rows.length; i += 500) { const part = await run(sb.rpc('import_students', { p_school:S.school, p_rows:rows.slice(i, i + 500) }));
+        result.created += part.created; result.updated += part.updated; result.invited += part.invited; result.errors.push(...part.errors.map(e => ({ ...e, row: e.row + i }))); }
+      S.imp = { result }; S.students = await run(sb.from('students').select('*').eq('school_id', S.school).eq('active', true).order('first_name')); S.classes = await run(sb.from('classes').select('*').eq('school_id', S.school).order('name'));
+      S.health = {}; (await run(sb.from('health').select('*').eq('school_id', S.school))).forEach(h => S.health[h.student_id] = h);
+      draw();
+    } catch(e) { fail(e); go.disabled = false; go.textContent = 'Try again'; } };
+};
+
 async function reloadStudents() { S.students = await run(sb.from('students').select('*').eq('school_id', S.school).eq('active', true).order('first_name')); S.classes = await run(sb.from('classes').select('*').eq('school_id', S.school).order('name')); draw(); }
 function healthForm(id) {
   const s = kid(id), h = S.health[id] || {};
